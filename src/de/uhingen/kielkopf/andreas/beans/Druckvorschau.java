@@ -171,8 +171,8 @@ public class Druckvorschau extends JPanel {
       if (getComboBoxPrinter().getSelectedItem() instanceof final PrintService ps)
          printjob.setPrintService(ps);
       final var paper=new Paper(); // Das im Drucker verwendete Papier
-      final Double papierBreite=(210 * 72) / 25.4d, papierHoehe=(297 * 72) / 25.4d;
-      final Double plakettenBreite=(52 * 72) / 25.4d, plakettenHoehe=(82 * 72) / 25.4d;
+      final Double papierBreite=210 * 72 / 25.4d, papierHoehe=297 * 72 / 25.4d;
+      final Double plakettenBreite=52 * 72 / 25.4d, plakettenHoehe=82 * 72 / 25.4d;
       paper.setSize(papierBreite, papierHoehe); // Das ist A4
       // Und jetzt welchen Bereich soll man denn bedrucken
       Double X=0d, Y=0d;

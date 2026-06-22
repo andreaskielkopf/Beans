@@ -28,7 +28,7 @@ public class IntegerView extends JPanel {
     * Create the panel.
     */
    public IntegerView() {
-      initGUI();
+      this("MusterText", "Einheit");
    }
    /**
     * @param text
@@ -37,8 +37,17 @@ public class IntegerView extends JPanel {
     *           für das Value
     */
    public IntegerView(@NonNull String text, @NonNull String einheit) {
+      this(text, einheit, null);
+   }
+   /**
+    * @param text
+    * @param einheit
+    * @param spinnerNumberModel
+    */
+   public IntegerView(@NonNull String text, @NonNull String einheit, SpinnerNumberModel spinnerNumberModel) {
       getLabelText().setText(text);
       getLabelEinheit().setText(einheit);
+      setModel(spinnerNumberModel);
       initGUI();
    }
    /**
@@ -108,7 +117,8 @@ public class IntegerView extends JPanel {
     *           setzen
     */
    public void setModel(SpinnerModel model) {
-      spinner.setModel(model);
+      if (model != null)
+         spinner.setModel(model);
    }
    /**
     * @param text
