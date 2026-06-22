@@ -30,10 +30,21 @@ public class ColorWahl extends JPanel {
    protected int             blue            =10;
    protected int             white           =250;
    private Color             color;
+   @SuppressWarnings("unused")
+   final private String      pName;// preferencesName
    /**
-    * Create the panel.
+    * 
     */
    public ColorWahl() {
+      this(null);
+   }
+   /**
+    * Create the panel.
+    *
+    * @param name
+    */
+   public ColorWahl(String p_name_) {
+      pName=p_name_;
       setLayout(new BorderLayout());
       add(getPanel(), BorderLayout.CENTER);
       setColor();
@@ -135,7 +146,7 @@ public class ColorWahl extends JPanel {
       return slider_3;
    }
    private void setColor() {
-      final Color old=color;
+      final var old=color;
       color=new Color(red, green, blue, white);
       firePropertyChange("color", old, color);
       getLblColor().setForeground(color);
