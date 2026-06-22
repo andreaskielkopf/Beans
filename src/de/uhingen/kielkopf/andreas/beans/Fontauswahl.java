@@ -8,8 +8,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.Arrays;
-import java.util.Vector;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -25,38 +23,50 @@ import javax.swing.border.BevelBorder;
 import javax.swing.border.EmptyBorder;
 
 import org.eclipse.jdt.annotation.NonNull;
+import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * @author andreas
  *
  */
 public class Fontauswahl extends JPanel implements PropertyChangeListener {
-   static private final long                             serialVersionUID=-1221877930226284285L;
-   static private final String                           TAG_FONTFAMILY  ="FONTFAMILY";
-   static private final String                           TAG_FONTSTRECH  ="FONTSTRECH";
-   static private final String                           TAG_FONTSIZE    ="FONTSIZE";
-   private JComboBox<String>                             comboBoxFamily;
-   private JSpinner                                      spinnerSize;
-   private JComboBox<STYLE>                              comboBoxStyle;
-   private @NonNull String                               fontFamily      ="DejaVu Sans";
-   private float                                         fontSize        =18;
-   private STYLE                                         fontStyle       =STYLE.Normal;
-   private Font                                          fontFont;
-   private JLabel                                        Mustertext;
-   private JLabel                                        lblFamily;
-   private JLabel                                        lblSize;
-   private JLabel                                        lblStyle;
-   private JPanel                                        panel;
-   private Preferences                                   preferences;
-   private transient CopyOnWriteArraySet<ActionListener> actionListeners =new CopyOnWriteArraySet<>();
-   private IntegerView                                   integerView;
-   private JLabel                                        lblNewLabel;
+   static private final long                                   serialVersionUID=-1221877930226284285L;
+   static private final String                                 TAG_FONTFAMILY  ="FONTFAMILY";
+   static private final String                                 TAG_FONTSTRECH  ="FONTSTRECH";
+   static private final String                                 TAG_FONTSIZE    ="FONTSIZE";
+   static private final String                                 TAG_FONTSTYLE   ="FONTSTYLE";
+   private JComboBox<String>                                   comboBoxFamily;
+   private JSpinner                                            spinnerSize;
+   private JComboBox<STYLE>                                    comboBoxStyle;
+   private @NonNull String                                     fontFamily      ="DejaVu Sans";
+   private float                                               fontSize        =18;
+   private STYLE                                               fontStyle       =STYLE.Normal;
+   private Font                                                fontFont;
+   private JLabel                                              Mustertext;
+   private JLabel                                              lblFamily;
+   private JLabel                                              lblSize;
+   private JLabel                                              lblStyle;
+   private JPanel                                              panel;
+   private Preferences                                         preferences;
+   final private transient CopyOnWriteArraySet<ActionListener> actionListeners =new CopyOnWriteArraySet<>();
+   private IntegerView                                         integerStretch;
+   private JLabel                                              lblNewLabel;
+   final private String                                        pName;
    /**
     * Create the panel.
     */
    public Fontauswahl() {
+      this(null);
+   }
+   /**
+    * @param p_name_
+    *           für die preferences
+    */
+   public Fontauswahl(@Nullable String p_name_) {
+      pName=p_name_;
       initGUI();
    }
+   @SuppressWarnings("javadoc")
    public enum STYLE {
       Normal(Font.PLAIN), Fett(Font.BOLD), Kursiv(Font.ITALIC), FettKursiv(Font.BOLD + Font.ITALIC);
       /** Wert aus Font */
@@ -82,17 +92,16 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
     * @return Scalefaktor 0.01f bis 1.99f
     */
    public double getStretch() {
-      return getIntegerView().getValue() instanceof final Number n ? 1d + n.doubleValue() / 100d : 1d;
+      return getIntegerStretch().getValue() instanceof final Number n ? 1d + n.doubleValue() / 100d : 1d;
    }
    /*
     *
     */
    @Override
    public void propertyChange(PropertyChangeEvent evt) {
-      if (evt.getNewValue() instanceof final Color c) {
+      if (evt.getNewValue() instanceof final Color c)
          getMustertext().setForeground(c);
-         firePropertyChange(evt.getPropertyName(), evt.getOldValue(), evt.getNewValue());
-      }
+      firePropertyChange(evt.getPropertyName(), evt.getOldValue(), evt.getNewValue());
    }
    /**
     * @param listener
@@ -102,15 +111,16 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
       actionListeners.remove(listener);
    }
    /**
-    * @param familiy
+    * @param familie_
     *           Name der Font Familie
     * @param size
     *           größe in Punkt
-    * @param style
+    * @param style_
     *           Stil-Auswahl aus Font.PLAIN, BOLD, ITALIC, or BOLD+ITALIC.
     */
    public void setFont(String familie_, float size, STYLE style_) {
-      if (familie_ instanceof final String familie && !familie.isBlank() && style_ instanceof final STYLE style && size >= 0.01f) {
+      if (familie_ instanceof final String familie && !familie.isBlank() && style_ instanceof final STYLE style
+               && size >= 0.01f) {
          final var isSameSize=Math.abs(size - fontSize) < 0.001f;
          if (familie.equalsIgnoreCase(fontFamily) && style.equals(fontStyle) && isSameSize)
             return;
@@ -123,8 +133,7 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
          if (new Font(fontFamily, fontStyle.nr, Math.round(fontSize)) instanceof final Font font)
             fontFont=diff <= 0.02f ? font : font.deriveFont(fontSize);
          getMustertext().setFont(fontFont);
-         SwingUtilities.invokeLater(
-                  () -> fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "Font changed")));
+         fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "Font changed"));
       }
    }
    /**
@@ -134,55 +143,53 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
     */
    JComboBox<String> getComboBoxFamily() {
       if (comboBoxFamily == null) {
-         comboBoxFamily=new JComboBox<>(/* new Vector<>( Arrays.asList( */ GraphicsEnvironment
-                  .getLocalGraphicsEnvironment().getAvailableFontFamilyNames()/* )) */);
-         if (getPreferences().get(TAG_FONTFAMILY, fontFamily) instanceof final String s)
-            setFont(s, fontSize, fontStyle);
+         comboBoxFamily=new JComboBox<>(
+                  GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+         comboBoxFamily.setPreferredSize(new Dimension(200, 28));
          comboBoxFamily.addActionListener(_ -> {
             setFont((String) getComboBoxFamily().getSelectedItem(), fontSize, fontStyle);
             getPreferences().put(TAG_FONTFAMILY, fontFamily);
-            try {
-               getPreferences().flush();
-            } catch (final BackingStoreException e1) {/* */}
+            syncPreferences();
          });
-         comboBoxFamily.setSelectedItem(fontFamily);
-         comboBoxFamily.setPreferredSize(new Dimension(200, 28));
+         comboBoxFamily.setSelectedItem(getPreferences().get(TAG_FONTFAMILY, fontFamily));
       }
       return comboBoxFamily;
    }
-   private void fireActionPerformed(ActionEvent e) {
-      for (final ActionListener actionListener:actionListeners)
-         actionListener.actionPerformed(e);
+   private void fireActionPerformed(final ActionEvent e) {
+      SwingUtilities.invokeLater(() -> {
+         for (final ActionListener actionListener:actionListeners)
+            actionListener.actionPerformed(e);
+      });
    }
+   @SuppressWarnings("null")
    private JComboBox<STYLE> getComboBoxStyle() {
       if (comboBoxStyle == null) {
-         comboBoxStyle=new JComboBox<>(new Vector<>(Arrays.asList(STYLE.values())));
-         comboBoxStyle.addActionListener(_ -> {
-            if (getComboBoxStyle().getSelectedItem() instanceof final STYLE style)
-               setFont(fontFamily, fontSize, style);
-         });
+         comboBoxStyle=new JComboBox<>(STYLE.values());
          comboBoxStyle.setMinimumSize(new Dimension(200, 28));
+         comboBoxStyle.addActionListener(_ -> {
+            if (getComboBoxStyle().getSelectedItem() instanceof final STYLE style && !style.equals(fontStyle)) {
+               setFont(fontFamily, fontSize, style);
+               getPreferences().put(TAG_FONTSTYLE, style.name());
+               syncPreferences();
+            }
+         });
+         comboBoxStyle.setSelectedItem(STYLE.valueOf(getPreferences().get(TAG_FONTSTYLE, STYLE.Normal.name())));
       }
       return comboBoxStyle;
    }
-   private IntegerView getIntegerView() {
-      if (integerView == null) {
-         integerView=new IntegerView();
-         integerView.setModel(new SpinnerNumberModel(0, -50, 100, 1));
-         final var me=this;
-         integerView.addChangeListener(_ -> SwingUtilities.invokeLater(() -> {
-            final var fontStretch=Double.toString(me.getStretch());
-            getMustertext().repaint(100);
-            getPreferences().put(TAG_FONTSTRECH, fontStretch);
-            try {
-               getPreferences().flush();
-            } catch (final BackingStoreException e1) {/* */}
-            fireActionPerformed(new ActionEvent(me, ActionEvent.ACTION_PERFORMED, "Font changed"));
-         }));
-         integerView.setEinheit("%");
-         integerView.setText("");
+   private IntegerView getIntegerStretch() {
+      if (integerStretch == null) {
+         integerStretch=new IntegerView("", "%", new SpinnerNumberModel(0, -50, 100, 1));
+         integerStretch.addChangeListener(_ -> {
+            if (getIntegerStretch().getValue() instanceof Integer i) { // getMustertext().repaint(100);
+               getPreferences().putInt(TAG_FONTSTRECH, i);
+               syncPreferences();
+               fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "Font changed"));
+            }
+         });
+         integerStretch.setValue(getPreferences().getInt(TAG_FONTSTRECH, 0));
       }
-      return integerView;
+      return integerStretch;
    }
    private JLabel getLblFamily() {
       if (lblFamily == null) {
@@ -213,6 +220,9 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
       }
       return lblStyle;
    }
+   /**
+    * @return
+    */
    @SuppressWarnings("null")
    @NonNull
    public JLabel getMustertext() {
@@ -234,7 +244,6 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
             }
          };
          Mustertext.setBorder(new BevelBorder(BevelBorder.LOWERED));
-         // Mustertext.setFont(getFont());
          Mustertext.setHorizontalAlignment(SwingConstants.CENTER);
       }
       return Mustertext;
@@ -299,61 +308,42 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
          gbc_comboBoxStyle.gridx=2;
          gbc_comboBoxStyle.gridy=1;
          panel.add(getComboBoxStyle(), gbc_comboBoxStyle);
-         final var gbc_integerView=new GridBagConstraints();
-         gbc_integerView.insets=new Insets(0, 5, 0, 0);
-         gbc_integerView.fill=GridBagConstraints.HORIZONTAL;
-         gbc_integerView.anchor=GridBagConstraints.EAST;
-         gbc_integerView.gridx=3;
-         gbc_integerView.gridy=1;
-         panel.add(getIntegerView(), gbc_integerView);
+         final var gbc_integerStretch=new GridBagConstraints();
+         gbc_integerStretch.insets=new Insets(0, 5, 0, 0);
+         gbc_integerStretch.fill=GridBagConstraints.HORIZONTAL;
+         gbc_integerStretch.anchor=GridBagConstraints.EAST;
+         gbc_integerStretch.gridx=3;
+         gbc_integerStretch.gridy=1;
+         panel.add(getIntegerStretch(), gbc_integerStretch);
       }
       return panel;
    }
    @SuppressWarnings("null")
    @NonNull
    private Preferences getPreferences() {
-      if (preferences == null)
-         preferences=getPreferences(this.getClass());
+      if ((preferences == null) && (Preferences.userNodeForPackage(this.getClass()) instanceof Preferences p))
+         preferences=pName instanceof String n && !n.isEmpty() ? p.node(pName) : p;
       return preferences;
    }
-   /**
-    * Ermittelt ein Preference-Object für die übergebene Class
-    *
-    * @return preferences-Object
-    */
-   @SuppressWarnings("null")
-   @NonNull
-   private Preferences getPreferences(Class<?> c) {
-      if (preferences == null) {
-         final var cl=c != null ? c : this.getClass();
-         preferences=Preferences.userNodeForPackage(cl);
-      }
-      return preferences;
+   private void syncPreferences() {
+      try {
+         getPreferences().sync();
+      } catch (final BackingStoreException _) { /* */}
    }
    @SuppressWarnings("null")
    @NonNull
    private JSpinner getSpinnerSize() {
       if (spinnerSize == null) {
-         spinnerSize=new JSpinner();
+         spinnerSize=new JSpinner(new SpinnerNumberModel(1f, 1f, 1000f, 1f));
          spinnerSize.setMinimumSize(new Dimension(400, 28));
-         spinnerSize.setModel(new SpinnerNumberModel(1f, 1f, 1000f, 1f));
-         synchronized (fontFamily) {
-            setFont(fontFamily, getPreferences().getFloat(TAG_FONTSIZE, fontSize), fontStyle);
-         }
          spinnerSize.addChangeListener(_ -> {
-            final var value=getSpinnerSize().getValue();
-            switch (value) {
-               case final Integer i -> setFont(fontFamily, i, fontStyle);
-               case final Float f -> setFont(fontFamily, f, fontStyle);
-               case final Number n -> setFont(fontFamily, n.floatValue(), fontStyle);
-               case null, default -> {
-                  /* nix tun */ }
+            if (getSpinnerSize().getValue() instanceof final Number n) {
+               setFont(fontFamily, n.floatValue(), fontStyle);
+               getPreferences().putFloat(TAG_FONTSIZE, fontSize);
+               syncPreferences();
+               fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "Font changed"));
             }
-            getPreferences().putFloat(TAG_FONTSIZE, fontSize);
-            try {
-               getPreferences().flush();
-            } catch (final BackingStoreException e1) { /* */}
-            System.out.println("Size:flush " + getPreferences().getFloat(TAG_FONTSIZE, fontSize));
+            // System.out.println("Size:flush " + getPreferences().getFloat(TAG_FONTSIZE, fontSize));
          });
          spinnerSize.setValue(getPreferences().getFloat(TAG_FONTSIZE, fontSize));
       }
@@ -365,6 +355,5 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
       setLayout(new BorderLayout(5, 5));
       add(getPanel(), BorderLayout.NORTH);
       add(getMustertext(), BorderLayout.CENTER);
-      // SwingUtilities.invokeLater(() -> getMustertext().setFont(getFont()));
    }
 }
