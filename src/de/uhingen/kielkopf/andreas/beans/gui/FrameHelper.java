@@ -119,6 +119,9 @@ public class FrameHelper {
          }
       });
    }
+   public static boolean inEclipse() {
+      return !(getJarEntry() instanceof JarEntry);
+   }
    /**
     * @return DateTime zu der das Programm in die JAR-Datei verpackt wurde
     */
