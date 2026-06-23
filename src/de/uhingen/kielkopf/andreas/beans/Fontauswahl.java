@@ -175,7 +175,7 @@ public class Fontauswahl extends JPanel implements PropertyChangeListener {
          });
          comboBoxStyle.setSelectedItem(STYLE.valueOf(getPreferences().get(TAG_FONTSTYLE, STYLE.Normal.name())));
       }
-      return comboBoxStyle;
+      return (JComboBox<STYLE>) comboBoxStyle;
    }
    private IntegerView getIntegerStretch() {
       if (integerStretch == null) {
