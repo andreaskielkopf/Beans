@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 
@@ -36,14 +35,15 @@ import javax.swing.border.EmptyBorder;
 public class AnimatedPanel<T> extends JPanel {
    private static final long                         serialVersionUID =6254515647851855442L;
    /// Die Animation soll nur laufen wenn nötig, und nur einmalig
-   private final AtomicBoolean                       animationRunning =new AtomicBoolean(false);
+   private Thread                                    animator;
+   // private final AtomicBoolean animationRunning =new AtomicBoolean(false);
+   private Thread                                    deleter;
    /// Liste der zu zeichnenden Objekte mit ihrer Position als int
    final ConcurrentSkipListMap<T, Pair<Long, Point>> allItems         =new ConcurrentSkipListMap<>();
    /// JLabel zum eigentlichen Zeichnen
    private JLabel                                    delegate;
    private final LinkedBlockingQueue<Pair<Long, T>>  deleteQueue      =new LinkedBlockingQueue<>();
    ConcurrentSkipListSet<T>                          selectedItems    =null;
-   private final AtomicBoolean                       deletionRunning  =new AtomicBoolean(false);
    private final int                                 h                =500;
    final int                                         hgap             =5;                            // <->
    /// Währed der Animation zum löschen
@@ -168,8 +168,8 @@ public class AnimatedPanel<T> extends JPanel {
    /// * Long beschreibt die Zielposition
    /// * Point(x,y) ist die aktuelle Position
    private void animate() {
-      if (animationRunning.compareAndSet(false, true))
-         Thread.ofVirtual().name(getClass().getSimpleName() + " Animate").start(() -> {
+      if (animator == null || !animator.isAlive())
+         animator=Thread.ofVirtual().name(getClass().getSimpleName() + " Animate").start(() -> {
             var count=0;// System.out.println("Animate started");
             do {
                LockSupport.parkNanos(msAnimation.get() * 1_000_000);
@@ -183,7 +183,6 @@ public class AnimatedPanel<T> extends JPanel {
                if (count > 0)
                   repaint(getMsAnimation());
             } while (count > 0); // System.out.println("Animate stopped");
-            animationRunning.set(false); // Jetzt darf ein neuer Thread gestartet werden
          });
    }
    /// berechne die Zielposition als long (aber nur ween sich etwas an den Daten geändert hat)
@@ -231,8 +230,9 @@ public class AnimatedPanel<T> extends JPanel {
    private boolean move(Pair<Long, Point> value) {
       long lpos=value.getA();
       final var p=value.getB();
-      var spalte=(int) (lpos % vWidth + hgap);
-      var ax=spalte - p.x;
+      var x=(p.x + vWidth) % vWidth;
+      var spalte=(int) (lpos % vWidth);
+      var ax=spalte - x;
       var zeile=(int) (lpos / vWidth * rowHeight + vgap);
       var ay=zeile - p.y;
       if (ax == 0 && ay == 0) // unbewegt
@@ -244,12 +244,7 @@ public class AnimatedPanel<T> extends JPanel {
          if (ax < -vwh)
             ax+=vWidth;
       if (speed2(ax, ay) instanceof Point p2)
-         p.translate(p2.x, p2.y);
-      if (p.x < 0)
-         p.translate(vWidth, 0);
-      else
-         if (p.x > vWidth)
-            p.translate(-vWidth, 0);
+         p.move((p.x + p2.x + vWidth) % vWidth, p.y + p2.y);
       return true;
    }
    /**
@@ -290,21 +285,21 @@ public class AnimatedPanel<T> extends JPanel {
             d.setBackground(deleted ? f : b);
          }
          final var point=e.getValue().getB();
-         final var x=point.x;
+         final var x=(point.x + vWidth) % vWidth;
          final var y=point.y;
          final var di=d.getPreferredSize();
          if (y >= 0 && y <= vHeight) {
-            if (x >= hgap && x + di.width <= hgap + vWidth) // ganz im Fenster
+            if (x + di.width < vWidth) // ganz im Fenster
                SwingUtilities.paintComponent(g2d, d, this, x, y, di.width, di.height);
             else {
                if (outsideBackground instanceof Color bg)
                   d.setBackground(bg);
                if (outsideForeground instanceof Color fg)
                   d.setForeground(fg);
-               if (x + di.width > hgap + vWidth && x < vWidth) // rechts aussen
-                  SwingUtilities.paintComponent(g2d, d, this, x, y, di.width, di.height);
-               if (x - vWidth + di.width >= hgap)// und linksaussen (geht gleichzeitig)
-                  SwingUtilities.paintComponent(g2d, d, this, x - vWidth, y, di.width, di.height);
+               // if (x+di.width>=vWidth) // rechts aussen
+               SwingUtilities.paintComponent(g2d, d, this, x, y, di.width, di.height);
+               // if (x<0 && x+di.width>=0 x - vWidth + di.width >= hgap)// und linksaussen (geht gleichzeitig)
+               SwingUtilities.paintComponent(g2d, d, this, x - vWidth, y, di.width, di.height);
             }
          }
       }
@@ -335,21 +330,21 @@ public class AnimatedPanel<T> extends JPanel {
       if (allItems.get(t) instanceof AnimatedPanel<T>.Pair<Long, Point> e) // Position beibehalten, aber T austauschen
          allItems.put(t, e);
       else
-         if (new Pair<>(1L, new Point(hgap + vWidth, vgap)) instanceof final Pair<Long, Point> pair) {
+         if (new Pair<>(vWidth / 2L, new Point(hgap + vWidth, vgap)) instanceof final Pair<Long, Point> pair) {
             allItems.put(t, pair);
-            invalidate();
+            SwingUtilities.invokeLater(() -> invalidate());
          }
    }
    public void addAll(Collection<T> values) {
       var changed=false;
       for (final T t:values)
          if (!allItems.containsKey(t)
-                  && new Pair<>(1L, new Point(hgap + vWidth, vgap)) instanceof final Pair<Long, Point> pair) {
+                  && new Pair<>(vWidth / 2L, new Point(hgap + vWidth, vgap)) instanceof final Pair<Long, Point> pair) {
             allItems.put(t, pair);
             changed=true;
          }
       if (changed)
-         invalidate();
+         SwingUtilities.invokeLater(() -> invalidate());
    }
    public Set<T> getAll() {
       return Collections.unmodifiableSet(allItems.keySet());
@@ -362,9 +357,9 @@ public class AnimatedPanel<T> extends JPanel {
       if (t instanceof T && allItems.containsKey(t)) {
          deletedItems.put(t, allItems.remove(t));
          deleteQueue.offer(new Pair<>(System.currentTimeMillis() + getMsDelete(), t));
-         invalidate();
-         if (deletionRunning.compareAndSet(false, true))
-            Thread.ofVirtual().name(getClass().getSimpleName() + " Deleter").start(() -> {
+         SwingUtilities.invokeLater(() -> invalidate());
+         if (deleter == null || !deleter.isAlive())
+            deleter=Thread.ofVirtual().name(getClass().getSimpleName() + " Deleter").start(() -> {
                try {
                   while (!deleteQueue.isEmpty()) {
                      final var i=deleteQueue.take();
@@ -375,10 +370,9 @@ public class AnimatedPanel<T> extends JPanel {
                         deletedItems.remove(i.b);
                      if (selectedItems != null && selectedItems.contains(i.b))
                         selectedItems.remove(i.b);
-                     invalidate();
+                     SwingUtilities.invokeLater(() -> invalidate());
                   }
                } catch (final InterruptedException _) { /* */ }
-               deletionRunning.set(false);
             });
       }
    }
@@ -456,17 +450,19 @@ public class AnimatedPanel<T> extends JPanel {
          final var d=getDelegate();
          final var di=d.getPreferredSize();
          rowHeight=di.height + vgap;
+         g2d.translate(hgap + j.left, vgap + j.top);
          for (final Entry<T, Pair<Long, Point>> e:allItems.entrySet())
             paintChild(g2d, e, false); // aktive Elemente
          for (final Entry<T, Pair<Long, Point>> e:deletedItems.entrySet())
             paintChild(g2d, e, true); // gelöschte Elemente invers
-      }
-      // super.paintChildren(g);
+      } // super.paintChildren(g);
    }
    @Override
    public void invalidate() {
       oWidth=0; // Ändert die oWidth um ein recalculateChildren() beim neuzeichnen zu erzwingen
+      // animate();
       super.invalidate();
+      repaint();
    }
    /**
     * @author Andreas Kielkopf
