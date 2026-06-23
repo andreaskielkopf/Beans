@@ -36,7 +36,6 @@ public class AnimatedPanel<T> extends JPanel {
    private static final long                         serialVersionUID =6254515647851855442L;
    /// Die Animation soll nur laufen wenn nötig, und nur einmalig
    private Thread                                    animator;
-   // private final AtomicBoolean animationRunning =new AtomicBoolean(false);
    private Thread                                    deleter;
    /// Liste der zu zeichnenden Objekte mit ihrer Position als int
    final ConcurrentSkipListMap<T, Pair<Long, Point>> allItems         =new ConcurrentSkipListMap<>();
