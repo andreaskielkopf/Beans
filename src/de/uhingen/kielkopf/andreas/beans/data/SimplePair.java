@@ -14,8 +14,8 @@ package de.uhingen.kielkopf.andreas.beans.data;
  *
  */
 public class SimplePair<T1, T2> {
-   @SuppressWarnings("null") private T1 a=null;
-   @SuppressWarnings("null") private T2 b=null;
+   @SuppressWarnings("null") private T1 a=(T1) null;
+   @SuppressWarnings("null") private T2 b=(T2) null;
    /**
     * @param a_
     *           T1
