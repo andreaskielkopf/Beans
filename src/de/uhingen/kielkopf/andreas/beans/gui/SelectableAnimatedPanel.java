@@ -1,6 +1,3 @@
-/**
- *
- */
 package de.uhingen.kielkopf.andreas.beans.gui;
 
 import java.awt.Point;
@@ -16,17 +13,21 @@ import javax.swing.JLabel;
 
 /**
  * @author Andreas Kielkopf
+ * @param <T>
+ *           generic Objekttyp
  *
  */
 public class SelectableAnimatedPanel<T> extends AnimatedPanel<T> {
    private static final long serialVersionUID=-4599832467502738974L;
+   /**
+    * AnimatedPanel das selection erlaubt
+    */
    public SelectableAnimatedPanel() {
       selectedItems=new ConcurrentSkipListSet<>();
       addMouseListener(new MouseAdapter() {
          @Override
          public void mousePressed(MouseEvent e) {
             mP(e);
-            super.mousePressed(e);
          }
          private void mP(MouseEvent e) {
             e.translatePoint(-getInsets().left - hgap, -getInsets().top - vgap);
@@ -52,7 +53,6 @@ public class SelectableAnimatedPanel<T> extends AnimatedPanel<T> {
                   selectedItems.remove(key);
                e.consume();
                repaint(100);
-               // System.out.println( (key instanceof final hasName hn ? hn.getName() : key.toString()) + " @ " + p.x + ":" + p.y);
             }
          }
       });
@@ -60,15 +60,17 @@ public class SelectableAnimatedPanel<T> extends AnimatedPanel<T> {
    /**
     * Ergibt das Set mit allen selected Values
     *
-    * @return
+    * @return Set mit den selected Values
     */
    public NavigableSet<T> getSelectedValues() {
       return Collections.unmodifiableNavigableSet(selectedItems);
    }
    /**
     * Setzt das Set mit allen selected Values
-    *
-    * @return
+    * 
+    * @param values
+    *           values die als selected markiert werden
+    * 
     */
    public void setSelectedValues(Set<T> values) {
       selectedItems.clear();

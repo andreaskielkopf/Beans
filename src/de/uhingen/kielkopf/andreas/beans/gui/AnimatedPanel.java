@@ -42,17 +42,21 @@ public class AnimatedPanel<T> extends JPanel {
    /// JLabel zum eigentlichen Zeichnen
    private JLabel                                    delegate;
    private final LinkedBlockingQueue<Pair<Long, T>>  deleteQueue      =new LinkedBlockingQueue<>();
+   /// Vorbereitung für selection
    ConcurrentSkipListSet<T>                          selectedItems    =null;
    private final int                                 h                =500;
-   final int                                         hgap             =5;                            // <->
+   /// Rand links und rechts
+   final int                                         hgap             =3;                            // <->
    /// Währed der Animation zum löschen
    final ConcurrentSkipListMap<T, Pair<Long, Point>> deletedItems     =new ConcurrentSkipListMap<>();
-   int                                               rowHeight        =100;
+   /// angenommene Höhe einer Zeile
+   public int                                        rowHeight        =100;
    private AtomicLong                                msAnimation      =new AtomicLong(25);
    private int                                       msDelete         =25000;
    /// JLabel zum Berechnen der Größe
    private JLabel                                    shadow;
-   final int                                         vgap             =5;
+   /// Rand unten und oben
+   final int                                         vgap             =3;
    private int                                       vHeight          =h;
    private final int                                 w                =500;
    /// Bisherige Breite
@@ -60,8 +64,9 @@ public class AnimatedPanel<T> extends JPanel {
    /// Breite des anzeigbaren Bereichs
    int                                               vWidth           =w;
    private JLabel                                    lblNewLabel;
-   // public Boolean wrap_X =false;
+   /// Veränderter Hintergrund für Objekte am Rand
    public Color                                      outsideBackground=null;                         // Color.lightGray;
+   /// Veränderter Vordergrund für Objekte am Rand
    public Color                                      outsideForeground=null;                         // Color.darkGray;
    /**
     * Create the panel.
@@ -93,19 +98,20 @@ public class AnimatedPanel<T> extends JPanel {
          setB(b_);
       }
       /**
-       * @return
+       * @return T1 a
        */
       T1 getA() {
          return a;
       }
       /**
-       * @return
+       * @return T2 b
        */
       T2 getB() {
          return b;
       }
       /**
        * @param a_
+       *           set T1 a
        */
       void setA(T1 a_) {
          if (a_ instanceof final T1 t1)
@@ -113,6 +119,7 @@ public class AnimatedPanel<T> extends JPanel {
       }
       /**
        * @param b_
+       *           set T2 b
        */
       void setB(T2 b_) {
          if (b_ instanceof final T2 t2)
@@ -288,16 +295,16 @@ public class AnimatedPanel<T> extends JPanel {
          final var y=point.y;
          final var di=d.getPreferredSize();
          if (y >= 0 && y <= vHeight) {
-            if (x + di.width < vWidth) // ganz im Fenster
+            if (x + di.width < vWidth) // Label ist ganz im Fenster
                SwingUtilities.paintComponent(g2d, d, this, x, y, di.width, di.height);
             else {
                if (outsideBackground instanceof Color bg)
                   d.setBackground(bg);
                if (outsideForeground instanceof Color fg)
                   d.setForeground(fg);
-               // if (x+di.width>=vWidth) // rechts aussen
+               // rechts aussen
                SwingUtilities.paintComponent(g2d, d, this, x, y, di.width, di.height);
-               // if (x<0 && x+di.width>=0 x - vWidth + di.width >= hgap)// und linksaussen (geht gleichzeitig)
+               // und linksaussen (geht gleichzeitig)
                SwingUtilities.paintComponent(g2d, d, this, x - vWidth, y, di.width, di.height);
             }
          }
@@ -307,7 +314,7 @@ public class AnimatedPanel<T> extends JPanel {
     * Berechne die relative Position für jedes Element anhand seiner Breite
     *
     * @param pwn
-    * @return
+    * 
     *
     */
    private void recalculateChildren() {
@@ -334,6 +341,10 @@ public class AnimatedPanel<T> extends JPanel {
             SwingUtilities.invokeLater(() -> invalidate());
          }
    }
+   /**
+    * @param values
+    *           Fügt alle Elemente hinzu
+    */
    public void addAll(Collection<T> values) {
       var changed=false;
       for (final T t:values)
@@ -345,6 +356,9 @@ public class AnimatedPanel<T> extends JPanel {
       if (changed)
          SwingUtilities.invokeLater(() -> invalidate());
    }
+   /**
+    * @return liefert ein Set mit allen Elementen
+    */
    public Set<T> getAll() {
       return Collections.unmodifiableSet(allItems.keySet());
    }
@@ -375,6 +389,9 @@ public class AnimatedPanel<T> extends JPanel {
             });
       }
    }
+   /**
+    * löscht nach und nach alle Elemente aus der Ansicht
+    */
    public void deleteAll() {
       for (T t:getAll())
          delete(t);
@@ -454,12 +471,11 @@ public class AnimatedPanel<T> extends JPanel {
             paintChild(g2d, e, false); // aktive Elemente
          for (final Entry<T, Pair<Long, Point>> e:deletedItems.entrySet())
             paintChild(g2d, e, true); // gelöschte Elemente invers
-      } // super.paintChildren(g);
+      }
    }
    @Override
    public void invalidate() {
       oWidth=0; // Ändert die oWidth um ein recalculateChildren() beim neuzeichnen zu erzwingen
-      // animate();
       super.invalidate();
       repaint();
    }
@@ -467,7 +483,7 @@ public class AnimatedPanel<T> extends JPanel {
     * @author Andreas Kielkopf
     *
     */
-   public interface AnimatedObject extends hasColors, hasName {}
+   public interface AnimatedObject extends hasColors, hasName {/* zusammenfassung von 2 Interfaces */}
    private JLabel getLblNewLabel() {
       if (lblNewLabel == null) {
          lblNewLabel=new JLabel("New label");
