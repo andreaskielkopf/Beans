@@ -119,6 +119,9 @@ public class FrameHelper {
          }
       });
    }
+   /**
+    * @return teste ob wir aus Eclipse heraus arbeiten
+    */
    public static boolean inEclipse() {
       return !(getJarEntry() instanceof JarEntry);
    }
@@ -132,7 +135,8 @@ public class FrameHelper {
       return ldt.toString().replace('T', ' ').substring(0, n);
    }
    private static JarEntry getJarEntry() {
-      if (getJarPath() instanceof final Path jp && jp.toString().endsWith(".jar"))
+      if (getJarPath() instanceof final Path jp && jp.toString() instanceof String s
+               && (s.endsWith(".jar") | !s.contains(".")))
          try (JarFile f=new JarFile(jp.toFile())) {
             return f.getJarEntry("META-INF/MANIFEST.MF");
          } catch (NullPointerException | IOException e) {
