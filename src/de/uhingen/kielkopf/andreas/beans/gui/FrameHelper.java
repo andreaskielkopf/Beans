@@ -34,23 +34,32 @@ public class FrameHelper {
    private static String      fullName;
    private static String      simpleName;
    private static Path        jarPath;
-   private static String      FRAME_X="frame_X";
-   private static String      FRAME_Y="frame_Y";
-   private static String      FRAME_W="frame_W";
-   private static String      FRAME_H="frame_H";
-   // static public void getNode(Class<? extends Object> o) {
-   // // if (node == null && !frame.getClass().getSimpleName().equals("JFrame"))
-   // // node=Preferences.userNodeForPackage(frame.getClass());
-   // if (node == null)
-   // node=Preferences.userNodeForPackage(o);
-   // }
+   private static String      FRAME_X="frame_X", FRAME_Y="frame_Y", FRAME_W="frame_W", FRAME_H="frame_H";
    /**
-    * @return node Preferences die mit genutzt werden dürfen. (Bei Programmende werden sie automatisch gespeichert)
+    * Preferences die gemeinsam genutzt werden dürfen.
+    * 
+    * Preferences passend zu main-class des programms (Bei Programmende werden sie automatisch gespeichert)
+    * 
+    * @return node
     */
    static public Preferences getNode() {
       if (node == null)
          node=Preferences.userRoot().node(getFullName().replace('.', '/'));
       return node;
+   }
+   /**
+    * Preferences die gemeinsam genutzt werden dürfen.
+    * 
+    * Preferences passend zu class des jframes (Bei Programmende werden sie automatisch gespeichert)
+    * 
+    * @param jframe
+    *           der übergeben wurde
+    * @return node
+    */
+   static public Preferences getNode(JFrame jframe) {
+      if (node == null && jframe instanceof JFrame jf && !jf.getClass().getSimpleName().equals("JFrame"))
+         node=Preferences.userNodeForPackage(jf.getClass());
+      return getNode();
    }
    /**
     * @return Name der Main-Klasse
@@ -73,51 +82,68 @@ public class FrameHelper {
       return simpleName;
    }
    /**
-    * Sichert den Platz den der Frame zueletzt benutzt hat, und stellt ihn beim neustart dort wieder her
+    * Setzt vernünftige Werte in die Titelzeile des Frame.
+    * 
+    * Name der Main-Klasse und Erzeugungsdatum der JAR-Datei (aus einem manifest-Eintrag)
+    * 
+    * @param jframe
+    */
+   static public void setTitle(JFrame jframe) {
+      if (jframe instanceof JFrame jf)
+         jf.setTitle(new StringBuilder(getSimpleName()).append(" ")
+                  .append(getDateTime() instanceof final String dt && !dt.isBlank() ? dt : "durch Eclipse gestartet")
+                  .toString());
+   }
+   static private void setHook(JFrame jf) {
+      if (node != null)
+         jf.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+               try {
+                  node.putInt(FRAME_X, jf.getX());
+                  node.putInt(FRAME_Y, jf.getY());
+                  node.putInt(FRAME_W, jf.getWidth());
+                  node.putInt(FRAME_H, jf.getHeight());
+                  node.sync();
+               } catch (final BackingStoreException _) { /* ignore */ } // super.windowClosing(e);
+               jf.dispose();
+            }
+         });
+   }
+   /**
+    * Sichert den Platz den der Frame zueletzt benutzt hat, und stellt ihn beim Neustart dort wieder hin
     *
-    * @param frame
+    * @param jframe
     *           der in seinem angestammten Platz erscheinen soll
     */
-   static public void restore(JFrame frame) {
-      getNode();
-      if (node == null && !frame.getClass().getSimpleName().equals("JFrame"))
-         node=Preferences.userNodeForPackage(frame.getClass());
-      // Titel erzeugen
-      final var sb=new StringBuilder(List.of(fullName.split("\\.")).getLast()).append(" ");
-      sb.append(getDateTime() instanceof final String dt && !dt.isBlank() ? dt : "durch Eclipse gestartet");
-      frame.setTitle(sb.toString());
-      final var ge=GraphicsEnvironment.getLocalGraphicsEnvironment();
-      // Erstmal Fullscreen
-      // frame.setBounds(ge.getDefaultScreenDevice().getDefaultConfiguration().getBounds());
-      // Position versuchen wiederherzustellen
-      final var x=node.getInt(FRAME_X, frame.getX());
-      final var y=node.getInt(FRAME_Y, frame.getY());
-      final var w=node.getInt(FRAME_W, frame.getWidth());
-      final var h=node.getInt(FRAME_H, frame.getHeight());
-      for (final GraphicsDevice gd:ge.getScreenDevices()) {
-         final Rectangle r1=new Rectangle(x, y, w, h);
-         if (gd.getDefaultConfiguration().getBounds().contains(r1))
-            frame.setBounds(r1);
-         else {
-            final Rectangle r0=new Rectangle(x + 2, y, w - 4, h - 2);
-            if (gd.getDefaultConfiguration().getBounds().contains(r0))
-               frame.setBounds(r0);
+   static public void restorePos(JFrame jframe) {
+      if (jframe instanceof JFrame jf) {
+         getNode();
+         final var x=node.getInt(FRAME_X, jf.getX());
+         final var y=node.getInt(FRAME_Y, jf.getY());
+         final var w=node.getInt(FRAME_W, jf.getWidth());
+         final var h=node.getInt(FRAME_H, jf.getHeight());
+         for (final GraphicsDevice gd:GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            final Rectangle r1=new Rectangle(x, y, w, h);
+            if (gd.getDefaultConfiguration().getBounds().contains(r1))
+               jf.setBounds(r1);
+            else {
+               final Rectangle r0=new Rectangle(x + 2, y, w - 4, h - 2);
+               if (gd.getDefaultConfiguration().getBounds().contains(r0))
+                  jf.setBounds(r0);
+            }
          }
+         setHook(jf);
       }
-      // frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-      frame.addWindowListener(new WindowAdapter() {
-         @Override
-         public void windowClosing(WindowEvent e) {
-            try {
-               node.putInt(FRAME_X, frame.getX());
-               node.putInt(FRAME_Y, frame.getY());
-               node.putInt(FRAME_W, frame.getWidth());
-               node.putInt(FRAME_H, frame.getHeight());
-               node.sync();
-            } catch (final BackingStoreException _) { /* ignore */ } // super.windowClosing(e);
-            frame.dispose();
-         }
-      });
+   }
+   /**
+    * Setzt den Titel, und aktiviert das Speichern der Position
+    * 
+    * @param jframe
+    */
+   static public void restore(JFrame jframe) {
+      setTitle(jframe);
+      restorePos(jframe);
    }
    /**
     * @return teste ob wir aus Eclipse heraus arbeiten
@@ -134,6 +160,11 @@ public class FrameHelper {
    private static String getDateTime(LocalDateTime ldt, int n) {
       return ldt.toString().replace('T', ' ').substring(0, n);
    }
+   /**
+    * Holt den JAR-Entry für die Manifestdatei
+    * 
+    * @return
+    */
    private static JarEntry getJarEntry() {
       if (getJarPath() instanceof final Path jp && jp.toString() instanceof String s
                && (s.endsWith(".jar") | !s.contains(".")))
@@ -144,6 +175,11 @@ public class FrameHelper {
          }
       return null;
    }
+   /**
+    * Versucht den Pfad zur JAR-Datei zu ermitteln
+    * 
+    * @return
+    */
    private static Path getJarPath() {
       if (jarPath == null) {
          final var fhc=FrameHelper.class;
