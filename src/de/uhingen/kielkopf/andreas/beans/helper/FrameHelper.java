@@ -56,9 +56,10 @@ public class FrameHelper {
     */
    static public String getFullName() {
       if (fullName == null) {
-         final var first=FrameHelper.class.getName().split("\\.")[0] + ".";
+//         final var first=FrameHelper.class.getName().split("\\.")[0] + ".";         
          for (final StackTraceElement e:List.of(Thread.currentThread().getStackTrace()))
-            if (e.getClassName() instanceof final String s && s.startsWith(first))
+            //if (e.getClassName() instanceof final String s && s.startsWith(first) && !s.contains("$"))
+            if (e.getClassName() instanceof final String s && !s.startsWith("java.") && !s.contains("$"))
                fullName=s;
       }
       return fullName;
@@ -68,7 +69,7 @@ public class FrameHelper {
     */
    static public String getSimpleName() {
       if (simpleName == null)
-         simpleName=List.of(fullName.split("\\.")).getLast();
+         simpleName=List.of(getFullName().split("\\.")).getLast();
       return simpleName;
    }
    /**
