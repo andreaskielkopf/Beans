@@ -1,7 +1,7 @@
 /**
  *
  */
-package de.uhingen.kielkopf.andreas.beans.gui;
+package de.uhingen.kielkopf.andreas.beans.helper;
 
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;

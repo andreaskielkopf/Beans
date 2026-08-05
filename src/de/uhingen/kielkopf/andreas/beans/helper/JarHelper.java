@@ -1,7 +1,7 @@
 /**
  * 
  */
-package de.uhingen.kielkopf.andreas.beans.gui;
+package de.uhingen.kielkopf.andreas.beans.helper;
 
 import java.io.IOException;
 import java.net.URI;
