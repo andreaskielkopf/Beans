@@ -58,7 +58,7 @@ public class JarHelper {
     */
    public static Path getJarPath() {
       if (jarPath == null) {
-         final var fhc=FrameHelper.class;
+         final var fhc=JarHelper.class;
          try {
             jarPath=Paths.get(fhc.getProtectionDomain().getCodeSource().getLocation().toURI());
          } catch (NullPointerException | URISyntaxException e) {

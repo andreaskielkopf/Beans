@@ -11,13 +11,13 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 
 import de.uhingen.kielkopf.andreas.beans.gui.AskPath;
-import de.uhingen.kielkopf.andreas.beans.gui.FrameHelper;
 
 import java.awt.BorderLayout;
 import de.uhingen.kielkopf.andreas.beans.gui.JScrollList;
 import de.uhingen.kielkopf.andreas.beans.gui.PipeInfo;
-import de.uhingen.kielkopf.andreas.beans.shell.ErrorSink;
+import de.uhingen.kielkopf.andreas.beans.helper.FrameHelper;
 import de.uhingen.kielkopf.andreas.beans.shell.CountingPipe;
+import de.uhingen.kielkopf.andreas.beans.shell.ErrorSink;
 
 import javax.swing.JButton;
 
