@@ -32,7 +32,7 @@ import javax.swing.border.EmptyBorder;
  *           Objekte die Dargestellt werden
  *
  */
-public class AnimatedPanel<T> extends JPanel {
+public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
    private static final long                         serialVersionUID =6254515647851855442L;
    /// Die Animation soll nur laufen wenn nötig, und nur einmalig
    private Thread                                    animator;
@@ -191,7 +191,7 @@ public class AnimatedPanel<T> extends JPanel {
             } while (count > 0); // System.out.println("Animate stopped");
          });
    }
-   /// berechne die Zielposition als long (aber nur ween sich etwas an den Daten geändert hat)
+   /// berechne die Zielposition als long (aber nur wenn sich etwas an den Daten geändert hat)
    ///
    /// * Entry<T, Pair<Long, Point>>
    /// * T=Objekt das bewegt werden soll

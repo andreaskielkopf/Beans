@@ -17,7 +17,7 @@ import javax.swing.JLabel;
  *           generic Objekttyp
  *
  */
-public class SelectableAnimatedPanel<T> extends AnimatedPanel<T> {
+public class SelectableAnimatedPanel<T extends Comparable<T>> extends AnimatedPanel<T> {
    private static final long serialVersionUID=-4599832467502738974L;
    /**
     * AnimatedPanel das selection erlaubt
@@ -51,6 +51,10 @@ public class SelectableAnimatedPanel<T> extends AnimatedPanel<T> {
                      && tr.getKey() instanceof final T key) {
                if (!selectedItems.add(key)) // hinzufügen oder entfernen
                   selectedItems.remove(key);
+               if (key instanceof Selectable s) // optional
+                  Thread.ofVirtual().name(getClass().getSimpleName() + " Selector").start(() -> {
+                     s.setSelected(selectedItems.contains(key));
+                  });
                e.consume();
                repaint(100);
             }
@@ -75,5 +79,12 @@ public class SelectableAnimatedPanel<T> extends AnimatedPanel<T> {
    public void setSelectedValues(Set<T> values) {
       selectedItems.clear();
       selectedItems.addAll(values);
+   }
+   interface Selectable {
+      /**
+       * @param selected
+       *           Gibt die Selection optional an das Objekt weiter
+       */
+      void setSelected(boolean selected);
    }
 }

@@ -21,7 +21,7 @@ import javax.swing.border.TitledBorder;
 import de.uhingen.kielkopf.andreas.beans.gui.AnimatedPanel;
 import de.uhingen.kielkopf.andreas.beans.gui.AnimatedPanel.hasColors;
 import de.uhingen.kielkopf.andreas.beans.gui.AnimatedPanel.hasName;
-import de.uhingen.kielkopf.andreas.beans.gui.FrameHelper;
+import de.uhingen.kielkopf.andreas.beans.helper.FrameHelper;
 import de.uhingen.kielkopf.andreas.beans.gui.SelectableAnimatedPanel;
 
 /**
