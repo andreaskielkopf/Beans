@@ -1,5 +1,5 @@
 /**
- * 
+ *
  */
 package de.uhingen.kielkopf.andreas.beans.data;
 
@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
  * @param <T2>
  * @param o
  * @param p
- * 
+ *
  * @param ts_ns
  *           Timestamp in Nanoekunden
  */
