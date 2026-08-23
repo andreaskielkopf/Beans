@@ -12,6 +12,7 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.DelayQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
@@ -21,6 +22,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.BevelBorder;
 import javax.swing.border.EmptyBorder;
+
+import de.uhingen.kielkopf.andreas.beans.data.DelayedObject;
 
 /**
  * Ein JPanel, das eine Reihe von Objekten ohne Layoutmanager darstellt.
@@ -41,14 +44,14 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
    final ConcurrentSkipListMap<T, Pair<Long, Point>> allItems         =new ConcurrentSkipListMap<>();
    /// JLabel zum eigentlichen Zeichnen
    private JLabel                                    delegate;
-   private final LinkedBlockingQueue<Pair<Long, T>>  deleteQueue      =new LinkedBlockingQueue<>();
+   private final DelayQueue<DelayedObject<T>>        deleteQueue      =new DelayQueue<>();
    /// Vorbereitung für selection
    ConcurrentSkipListSet<T>                          selectedItems    =null;
    private final int                                 h                =500;
    /// Rand links und rechts
-   final int                                         hgap             =3;                            // <->
+   final int                                         hgap             =3;                               // <->
    /// Währed der Animation zum löschen
-   final ConcurrentSkipListMap<T, Pair<Long, Point>> deletedItems     =new ConcurrentSkipListMap<>();
+   final ConcurrentSkipListMap<T, Pair<Long, Point>> deletedItems     =new ConcurrentSkipListMap<>() {};
    /// angenommene Höhe einer Zeile
    public int                                        rowHeight        =100;
    private AtomicLong                                msAnimation      =new AtomicLong(25);
@@ -65,9 +68,9 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
    int                                               vWidth           =w;
    private JLabel                                    lblNewLabel;
    /// Veränderter Hintergrund für Objekte am Rand
-   public Color                                      outsideBackground=null;                         // Color.lightGray;
+   public Color                                      outsideBackground=null;                            // Color.lightGray;
    /// Veränderter Vordergrund für Objekte am Rand
-   public Color                                      outsideForeground=null;                         // Color.darkGray;
+   public Color                                      outsideForeground=null;                            // Color.darkGray;
    /**
     * Create the panel.
     */
@@ -368,24 +371,20 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
     */
    public void delete(T t) {
       if (t instanceof T && allItems.containsKey(t)) {
-         deletedItems.put(t, allItems.remove(t));
-         deleteQueue.offer(new Pair<>(System.currentTimeMillis() + getMsDelete(), t));
-         SwingUtilities.invokeLater(() -> invalidate());
+         deletedItems.put(t, allItems.remove(t));// am aktuellen Punkt starten
+         deleteQueue.offer(new DelayedObject<T>(getMsDelete(), t));
+         SwingUtilities.invokeLater(() -> invalidate());// Farbe hat sich geändert
          if (deleter == null || !deleter.isAlive())
             deleter=Thread.ofVirtual().name(getClass().getSimpleName() + " Deleter").start(() -> {
-               try {
-                  while (!deleteQueue.isEmpty()) {
+//               try {
+                  while (!deleteQueue.isEmpty()) { // halte den Thread am Leben bis alle weg sind
                      final var i=deleteQueue.take();
-                     final var a=i.a - System.currentTimeMillis();
-                     if (a > 0)
-                        LockSupport.parkNanos(a * 1_000_000);
-                     if (deletedItems.containsKey(i.b))
-                        deletedItems.remove(i.b);
-                     if (selectedItems != null && selectedItems.contains(i.b))
-                        selectedItems.remove(i.b);
-                     SwingUtilities.invokeLater(() -> invalidate());
+                     deletedItems.remove(i.t());
+                     if (selectedItems instanceof ConcurrentSkipListSet<T> si)
+                        si.remove(i.t());
+                     SwingUtilities.invokeLater(() -> invalidate());// Objekt wurde enrfernt
                   }
-               } catch (final InterruptedException _) { /* */ }
+//               } catch (final InterruptedException _) { /* */ }
             });
       }
    }
