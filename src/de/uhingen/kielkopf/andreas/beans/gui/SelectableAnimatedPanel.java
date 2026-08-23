@@ -71,10 +71,10 @@ public class SelectableAnimatedPanel<T extends Comparable<T>> extends AnimatedPa
    }
    /**
     * Setzt das Set mit allen selected Values
-    * 
+    *
     * @param values
     *           values die als selected markiert werden
-    * 
+    *
     */
    public void setSelectedValues(Set<T> values) {
       selectedItems.clear();

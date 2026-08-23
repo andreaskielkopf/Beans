@@ -6,14 +6,17 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.DelayQueue;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 
@@ -23,7 +26,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.BevelBorder;
 import javax.swing.border.EmptyBorder;
 
-import de.uhingen.kielkopf.andreas.beans.data.DelayedObject;
+import de.uhingen.kielkopf.andreas.beans.data.DelayedPair;
 
 /**
  * Ein JPanel, das eine Reihe von Objekten ohne Layoutmanager darstellt.
@@ -36,41 +39,51 @@ import de.uhingen.kielkopf.andreas.beans.data.DelayedObject;
  *
  */
 public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
-   private static final long                         serialVersionUID =6254515647851855442L;
+   private static final long                                   serialVersionUID =6254515647851855442L;
    /// Die Animation soll nur laufen wenn nötig, und nur einmalig
-   private Thread                                    animator;
-   private Thread                                    deleter;
+   private Thread                                              animator;
+   private Thread                                              deleter;
    /// Liste der zu zeichnenden Objekte mit ihrer Position als int
-   final ConcurrentSkipListMap<T, Pair<Long, Point>> allItems         =new ConcurrentSkipListMap<>();
+   final ConcurrentSkipListMap<T, Pair<Long, Point>>           allItems         =new ConcurrentSkipListMap<>();
    /// JLabel zum eigentlichen Zeichnen
-   private JLabel                                    delegate;
-   private final DelayQueue<DelayedObject<T>>        deleteQueue      =new DelayQueue<>();
+   private JLabel                                              delegate;
+   /// Währed der Animation zum löschen markieren
+   private final DelayQueue<DelayedPair<T, Pair<Long, Point>>> deleteQueue      =                              //
+            new DelayQueue<>() {
+               /**
+                * Dieser spezielle Iterator sorgt dafür, dass die gelöschten Elemente ans Ende der Liste wandern, und dabei nach Ablaufzeitpunkt
+                * sortiert werden
+                */
+               public Iterator<DelayedPair<T, AnimatedPanel<T>.Pair<Long, Point>>> iterator() {
+                  List<DelayedPair<T, Pair<Long, Point>>> snapshot=new ArrayList<>(this);
+                  snapshot.sort(Comparator.reverseOrder());
+                  return snapshot.iterator();
+               }
+            };
    /// Vorbereitung für selection
-   ConcurrentSkipListSet<T>                          selectedItems    =null;
-   private final int                                 h                =500;
+   ConcurrentSkipListSet<T>                                    selectedItems    =null;
+   private final int                                           h                =500;
    /// Rand links und rechts
-   final int                                         hgap             =3;                               // <->
-   /// Währed der Animation zum löschen
-   final ConcurrentSkipListMap<T, Pair<Long, Point>> deletedItems     =new ConcurrentSkipListMap<>() {};
+   final int                                                   hgap             =3;                            // <->
    /// angenommene Höhe einer Zeile
-   public int                                        rowHeight        =100;
-   private AtomicLong                                msAnimation      =new AtomicLong(25);
-   private int                                       msDelete         =25000;
+   public int                                                  rowHeight        =100;
+   private AtomicLong                                          msAnimation      =new AtomicLong(25);
+   private int                                                 msDelete         =25000;
    /// JLabel zum Berechnen der Größe
-   private JLabel                                    shadow;
+   private JLabel                                              shadow;
    /// Rand unten und oben
-   final int                                         vgap             =3;
-   private int                                       vHeight          =h;
-   private final int                                 w                =500;
+   final int                                                   vgap             =3;
+   private int                                                 vHeight          =h;
+   private final int                                           w                =500;
    /// Bisherige Breite
-   int                                               oWidth           =w;
+   int                                                         oWidth           =w;
    /// Breite des anzeigbaren Bereichs
-   int                                               vWidth           =w;
-   private JLabel                                    lblNewLabel;
+   int                                                         vWidth           =w;
+   private JLabel                                              lblNewLabel;
    /// Veränderter Hintergrund für Objekte am Rand
-   public Color                                      outsideBackground=null;                            // Color.lightGray;
+   public Color                                                outsideBackground=null;                         // Color.lightGray;
    /// Veränderter Vordergrund für Objekte am Rand
-   public Color                                      outsideForeground=null;                            // Color.darkGray;
+   public Color                                                outsideForeground=null;                         // Color.darkGray;
    /**
     * Create the panel.
     */
@@ -186,8 +199,8 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
                for (final Entry<T, Pair<Long, Point>> e:allItems.entrySet())
                   if (e.getValue() instanceof final Pair<Long, Point> value && move(value))
                      count++;
-               for (final Entry<T, Pair<Long, Point>> e:deletedItems.entrySet())
-                  if (e.getValue() instanceof final Pair<Long, Point> value && move(value))
+               for (DelayedPair<T, Pair<Long, Point>> delayedPair:deleteQueue)
+                  if (delayedPair.p() instanceof final Pair<Long, Point> value && move(value))
                      count++;
                if (count > 0)
                   repaint(getMsAnimation());
@@ -200,9 +213,9 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
    /// * T=Objekt das bewegt werden soll
    /// * Long beschreibt die Zielposition
    /// * Point(x,y) ist die aktuelle Position
-   private long calculate(JLabel sdw2, long pos_start, final Entry<T, Pair<Long, Point>> e) {
+   private long calculate(JLabel sdw2, long pos_start, T t, Pair<Long, Point> p) {
       var pos=pos_start;
-      if (e.getKey() instanceof final T key) {
+      if (t instanceof final T key) {
          // probeweise den Text setzen
          sdw2.setText(key instanceof final hasName k ? k.getName() : key.toString());
          // um die Breite zu erfahren
@@ -210,10 +223,10 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
          final var rest=(int) (pos % vWidth);
          if (rest + lWidth >= vWidth) {// Umbruch noch in diesem Label
             pos+=vWidth - rest; // an den Anfang der nächsten Zeile
-            e.getValue().setA(pos);
+            p.setA(pos);
             pos+=lWidth + hgap;
          } else {
-            e.getValue().setA(pos);
+            p.setA(pos);
             pos=rest + lWidth >= vWidth ? // Umbruch danach
                      vWidth * (pos / vWidth + 1) : //
                      pos + lWidth + hgap;
@@ -282,8 +295,8 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
     * @param e
     * @param deleted
     */
-   private void paintChild(Graphics2D g2d, final Entry<T, Pair<Long, Point>> e, final boolean deleted) {
-      if (e.getKey() instanceof final T k) {
+   private void paintChild(Graphics2D g2d, T t, Pair<Long, Point> p, final boolean deleted) {
+      if (t instanceof final T k) {
          final var d=getDelegate();
          d.setText(k instanceof final hasName hn ? hn.getName() : k.toString()); /// Text setzen
          if (k instanceof final hasColors kc) {
@@ -293,11 +306,11 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
             d.setForeground(deleted ? b : f);
             d.setBackground(deleted ? f : b);
          }
-         final var point=e.getValue().getB();
+         final var point=p.getB();
          final var x=(point.x + vWidth) % vWidth;
          final var y=point.y;
          final var di=d.getPreferredSize();
-         if (y >= 0 && y <= vHeight) {
+         if (y >= 0 && y <= vHeight)
             if (x + di.width < vWidth) // Label ist ganz im Fenster
                SwingUtilities.paintComponent(g2d, d, this, x, y, di.width, di.height);
             else {
@@ -310,14 +323,13 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
                // und linksaussen (geht gleichzeitig)
                SwingUtilities.paintComponent(g2d, d, this, x - vWidth, y, di.width, di.height);
             }
-         }
       }
    }
    /**
     * Berechne die relative Position für jedes Element anhand seiner Breite
     *
     * @param pwn
-    * 
+    *
     *
     */
    private void recalculateChildren() {
@@ -325,9 +337,9 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
       if (getShadow() instanceof final JLabel sdw)
          synchronized (sdw) {
             for (final Entry<T, Pair<Long, Point>> e:allItems.entrySet())
-               lpos=calculate(sdw, lpos, e);
-            for (final Entry<T, Pair<Long, Point>> e:deletedItems.entrySet())
-               lpos=calculate(sdw, lpos, e);
+               lpos=calculate(sdw, lpos, e.getKey(), e.getValue());
+            for (DelayedPair<T, Pair<Long, Point>> dp:deleteQueue)
+               lpos=calculate(sdw, lpos, dp.o(), dp.p());
          }
       animate();
    }
@@ -371,20 +383,20 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
     */
    public void delete(T t) {
       if (t instanceof T && allItems.containsKey(t)) {
-         deletedItems.put(t, allItems.remove(t));// am aktuellen Punkt starten
-         deleteQueue.offer(new DelayedObject<T>(getMsDelete(), t));
+         deleteQueue
+                  .offer(new DelayedPair<>(getMsDelete(), t, allItems.remove(t)));
+         // am aktuellen Punkt starten
          SwingUtilities.invokeLater(() -> invalidate());// Farbe hat sich geändert
          if (deleter == null || !deleter.isAlive())
             deleter=Thread.ofVirtual().name(getClass().getSimpleName() + " Deleter").start(() -> {
-//               try {
+               try {
                   while (!deleteQueue.isEmpty()) { // halte den Thread am Leben bis alle weg sind
                      final var i=deleteQueue.take();
-                     deletedItems.remove(i.t());
                      if (selectedItems instanceof ConcurrentSkipListSet<T> si)
-                        si.remove(i.t());
+                        si.remove(i.o());
                      SwingUtilities.invokeLater(() -> invalidate());// Objekt wurde enrfernt
                   }
-//               } catch (final InterruptedException _) { /* */ }
+               } catch (final InterruptedException _) { /* */ }
             });
       }
    }
@@ -467,9 +479,9 @@ public class AnimatedPanel<T extends Comparable<T>> extends JPanel {
          rowHeight=di.height + vgap;
          g2d.translate(hgap + j.left, vgap + j.top);
          for (final Entry<T, Pair<Long, Point>> e:allItems.entrySet())
-            paintChild(g2d, e, false); // aktive Elemente
-         for (final Entry<T, Pair<Long, Point>> e:deletedItems.entrySet())
-            paintChild(g2d, e, true); // gelöschte Elemente invers
+            paintChild(g2d, e.getKey(), e.getValue(), false); // aktive Elemente
+         for (DelayedPair<T, Pair<Long, Point>> dp:deleteQueue)
+            paintChild(g2d, dp.o(), dp.p(), true); // gelöschte Elemente invers
       }
    }
    @Override
